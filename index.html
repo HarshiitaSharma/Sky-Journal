@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sky Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,450;1,9..144,450&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F7F3EA;
+    --ink:#22201C;
+    --ink-soft:#5B564C;
+    --ochre:#D9A441;
+    --line:rgba(34,32,28,0.14);
+    --sky-a:#8FB6D9;
+    --sky-b:#E9D8B4;
+    --transition-sky: 1.4s cubic-bezier(.4,0,.2,1);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:'Inter', sans-serif;
+    color:var(--ink);
+    background:var(--paper);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  .frame{
+    max-width:920px;
+    margin:0 auto;
+    padding:0 28px;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  /* ---- header / search ---- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:16px;
+    padding:28px 0 18px;
+    border-bottom:1px solid var(--line);
+  }
+  .wordmark{
+    font-family:'Fraunces', serif;
+    font-weight:450;
+    font-style:italic;
+    font-size:1.15rem;
+    letter-spacing:0.01em;
+    white-space:nowrap;
+  }
+  .search-wrap{
+    flex:1;
+    max-width:340px;
+    position:relative;
+  }
+  #cityInput{
+    width:100%;
+    border:none;
+    background:transparent;
+    border-bottom:1px solid var(--line);
+    font-family:'Inter',sans-serif;
+    font-size:0.95rem;
+    padding:6px 2px;
+    color:var(--ink);
+    outline:none;
+    transition:border-color .2s;
+  }
+  #cityInput::placeholder{color:var(--ink-soft);}
+  #cityInput:focus{border-color:var(--ink);}
+  #suggestions{
+    position:absolute;
+    top:100%; left:0; right:0;
+    background:var(--paper);
+    border:1px solid var(--line);
+    z-index:5;
+    max-height:220px;
+    overflow-y:auto;
+    display:none;
+  }
+  #suggestions.show{display:block;}
+  .sugg-item{
+    padding:10px 12px;
+    font-size:0.88rem;
+    cursor:pointer;
+    border-bottom:1px solid var(--line);
+  }
+  .sugg-item:last-child{border-bottom:none;}
+  .sugg-item:hover{background:rgba(0,0,0,0.04);}
+
+  /* ---- scene ---- */
+  .scene{
+    position:relative;
+    margin:26px 0 20px;
+    border-radius:2px;
+    overflow:hidden;
+    height:340px;
+    background: linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 100%);
+    transition: background var(--transition-sky);
+  }
+  @media (max-width:600px){ .scene{ height:280px; } }
+
+  .scene svg{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+  }
+
+  .scene-caption{
+    position:relative;
+    z-index:3;
+    height:100%;
+    display:flex;
+    align-items:flex-end;
+    padding:22px 26px;
+  }
+  .mood-line{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-weight:450;
+    font-size:clamp(1.3rem, 3vw, 1.9rem);
+    line-height:1.25;
+    color:#fff;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.28);
+    max-width:70%;
+  }
+  @media (max-width:600px){ .mood-line{max-width:100%; font-size:1.35rem;} }
+
+  /* ---- location + temp row ---- */
+  .lockup{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:20px;
+    padding:4px 0 22px;
+    border-bottom:1px solid var(--line);
+  }
+  .place{
+    font-family:'Fraunces', serif;
+    font-size:1.6rem;
+    font-weight:450;
+  }
+  .place-sub{
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+  .temp-now{
+    font-family:'Fraunces', serif;
+    font-size:3rem;
+    font-weight:300;
+    line-height:1;
+    text-align:right;
+  }
+  .temp-now sup{
+    font-size:1.4rem;
+    font-weight:300;
+    vertical-align:super;
+  }
+  .cond-label{
+    text-align:right;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+
+  /* ---- stats strip ---- */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    padding:22px 0;
+    border-bottom:1px solid var(--line);
+  }
+  @media (max-width:600px){ .stats{grid-template-columns:repeat(2,1fr); row-gap:18px;} }
+  .stat{
+    padding-right:14px;
+  }
+  .stat-label{
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .stat-value{
+    font-family:'Fraunces', serif;
+    font-size:1.3rem;
+    font-weight:450;
+  }
+
+  /* ---- days ahead ---- */
+  .ahead{
+    padding:22px 0 40px;
+  }
+  .ahead-title{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    margin-bottom:14px;
+  }
+  .days{
+    display:flex;
+    gap:0;
+    overflow-x:auto;
+  }
+  .day{
+    flex:1 0 auto;
+    min-width:92px;
+    padding:12px 14px 12px 0;
+    border-right:1px solid var(--line);
+    margin-right:14px;
+  }
+  .day:last-child{border-right:none;margin-right:0;}
+  .day-name{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    margin-bottom:8px;
+  }
+  .day-glyph{
+    width:34px; height:34px;
+    margin-bottom:8px;
+  }
+  .day-range{
+    font-family:'Fraunces', serif;
+    font-size:1.05rem;
+  }
+  .day-range .lo{ color:var(--ink-soft); }
+
+  footer{
+    padding:0 0 32px;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+  }
+
+  .status{
+    padding:60px 0;
+    text-align:center;
+    color:var(--ink-soft);
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:1.1rem;
+  }
+
+  .hidden{display:none;}
+
+  @media (prefers-reduced-motion: reduce){
+    * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="frame">
+
+  <header>
+    <div class="wordmark">Sky Journal</div>
+    <div class="search-wrap">
+      <input id="cityInput" type="text" placeholder="Look up a place..." autocomplete="off">
+      <div id="suggestions"></div>
+    </div>
+  </header>
+
+  <div id="statusBox" class="status">finding you...</div>
+
+  <div id="content" class="hidden">
+
+    <div class="scene" id="scene">
+      <svg id="sceneSvg" viewBox="0 0 920 340" preserveAspectRatio="xMidYMid slice"></svg>
+      <div class="scene-caption">
+        <div class="mood-line" id="moodLine">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="lockup">
+      <div>
+        <div class="place" id="placeName">—</div>
+        <div class="place-sub" id="placeSub">—</div>
+      </div>
+      <div>
+        <div class="temp-now" id="tempNow">—</div>
+        <div class="cond-label" id="condLabel">—</div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">feels like</div>
+        <div class="stat-value" id="feelsLike">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">wind</div>
+        <div class="stat-value" id="windVal">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">humidity</div>
+        <div class="stat-value" id="humVal">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">chance of rain</div>
+        <div class="stat-value" id="rainVal">—</div>
+      </div>
+    </div>
+
+    <div class="ahead">
+      <div class="ahead-title">the week ahead</div>
+      <div class="days" id="daysRow"></div>
+    </div>
+
+  </div>
+
+  <footer>Weather data from Open‑Meteo. Temperatures shown in Celsius.</footer>
+
+</div>
+
+<script>
+const statusBox = document.getElementById('statusBox');
+const content = document.getElementById('content');
+const cityInput = document.getElementById('cityInput');
+const suggestions = document.getElementById('suggestions');
+
+let searchTimer = null;
+let unit = 'c'; // celsius only, kept simple + honest
+
+cityInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = cityInput.value.trim();
+  if(q.length < 2){ suggestions.classList.remove('show'); return; }
+  searchTimer = setTimeout(() => geocodeSearch(q), 300);
+});
+
+document.addEventListener('click', (e) => {
+  if(!suggestions.contains(e.target) && e.target !== cityInput){
+    suggestions.classList.remove('show');
+  }
+});
+
+async function geocodeSearch(q){
+  try{
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`);
+    const data = await res.json();
+    renderSuggestions(data.results || []);
+  }catch(e){
+    suggestions.classList.remove('show');
+  }
+}
+
+function renderSuggestions(results){
+  if(!results.length){ suggestions.classList.remove('show'); return; }
+  suggestions.innerHTML = results.map(r => {
+    const region = [r.admin1, r.country].filter(Boolean).join(', ');
+    return `<div class="sugg-item" data-lat="${r.latitude}" data-lon="${r.longitude}" data-name="${escapeHtml(r.name)}" data-region="${escapeHtml(region)}">${escapeHtml(r.name)}${region ? ', ' + escapeHtml(region) : ''}</div>`;
+  }).join('');
+  suggestions.classList.add('show');
+  suggestions.querySelectorAll('.sugg-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const lat = parseFloat(el.dataset.lat);
+      const lon = parseFloat(el.dataset.lon);
+      cityInput.value = el.dataset.name;
+      suggestions.classList.remove('show');
+      loadWeather(lat, lon, el.dataset.name, el.dataset.region);
+    });
+  });
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.innerText = s;
+  return d.innerHTML;
+}
+
+// ---------- initial geolocation ----------
+function init(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(
+      pos => reverseGeocodeAndLoad(pos.coords.latitude, pos.coords.longitude),
+      () => fallbackCity(),
+      { timeout: 6000 }
+    );
+  } else {
+    fallbackCity();
+  }
+}
+
+function fallbackCity(){
+  // a gentle default so the journal always has something to say
+  loadWeather(28.6139, 77.2090, 'New Delhi', 'India');
+}
+
+async function reverseGeocodeAndLoad(lat, lon){
+  try{
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?latitude=${lat}&longitude=${lon}`);
+    // open-meteo geocoding search doesn't do reverse lookup well; use a simple label fallback
+    loadWeather(lat, lon, 'Your sky', '');
+  }catch(e){
+    loadWeather(lat, lon, 'Your sky', '');
+  }
+}
+
+// ---------- weather ----------
+async function loadWeather(lat, lon, name, region){
+  statusBox.textContent = 'reading the sky...';
+  statusBox.classList.remove('hidden');
+  content.classList.add('hidden');
+
+  try{
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,precipitation_probability,is_day` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+      `&timezone=auto`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('forecast failed');
+    const data = await res.json();
+    render(data, name, region);
+    statusBox.classList.add('hidden');
+    content.classList.remove('hidden');
+  }catch(e){
+    statusBox.textContent = "couldn't reach the sky — try another place";
+    statusBox.classList.remove('hidden');
+    content.classList.add('hidden');
+  }
+}
+
+// ---------- weather code -> meaning ----------
+// https://open-meteo.com/en/docs WMO codes, grouped
+function classify(code, isDay){
+  if(code === 0) return isDay ? 'clear-day' : 'clear-night';
+  if([1,2].includes(code)) return isDay ? 'few-clouds-day' : 'few-clouds-night';
+  if(code === 3) return 'overcast';
+  if([45,48].includes(code)) return 'fog';
+  if([51,53,55,56,57].includes(code)) return 'drizzle';
+  if([61,63,65,66,67,80,81,82].includes(code)) return 'rain';
+  if([71,73,75,77,85,86].includes(code)) return 'snow';
+  if([95,96,99].includes(code)) return 'storm';
+  return isDay ? 'clear-day' : 'clear-night';
+}
+
+const PALETTES = {
+  'clear-day':      ['#8FCBEA', '#F4E7C4'],
+  'clear-night':    ['#0E1B36', '#31456B'],
+  'few-clouds-day': ['#8FB6D9', '#E9D8B4'],
+  'few-clouds-night':['#131F3B','#3A4B72'],
+  'overcast':       ['#8B93A0', '#C7CAD1'],
+  'fog':            ['#A7ADB4', '#D8D9D6'],
+  'drizzle':        ['#7C8B99', '#B9C4CB'],
+  'rain':           ['#576273', '#8D97A3'],
+  'snow':           ['#B9C3CE', '#EDF1F4'],
+  'storm':          ['#2B2E3B', '#5B5F72'],
+};
+
+const MOODS = {
+  'clear-day': [
+    "The sky has nothing to hide today.",
+    "Sunlight, uncomplicated.",
+    "A clean, open blue — nothing between you and it."
+  ],
+  'clear-night': [
+    "The stars are keeping their usual watch.",
+    "A dark, quiet dome overhead.",
+    "Night without a single cloud to interrupt it."
+  ],
+  'few-clouds-day': [
+    "A few clouds drifting through, unbothered.",
+    "Mostly sun, with some passing company.",
+    "Light and shadow trading places all day."
+  ],
+  'few-clouds-night': [
+    "Clouds moving slowly past a half-lit sky.",
+    "A soft, uneven dark tonight.",
+    "The moon keeps disappearing and coming back."
+  ],
+  'overcast': [
+    "The sky has pulled a blanket over itself.",
+    "One even grey from edge to edge.",
+    "Flat light, no shadows to speak of."
+  ],
+  'fog': [
+    "The horizon has gone quiet and close.",
+    "Everything at a distance is a suggestion today.",
+    "The world has softened its edges."
+  ],
+  'drizzle': [
+    "A light, undecided kind of rain.",
+    "Just enough wet to notice, not enough to mind.",
+    "The air is damp and unhurried."
+  ],
+  'rain': [
+    "The sky finally said what it meant.",
+    "Steady rain, no apologies.",
+    "Streets are doing their wet-mirror thing."
+  ],
+  'snow': [
+    "Everything is being slowly repainted white.",
+    "The quiet kind of weather.",
+    "Snow, falling like it has all day to do it."
+  ],
+  'storm': [
+    "The sky is having an opinion, loudly.",
+    "Thunder is doing the talking today.",
+    "Best watched from indoors."
+  ],
+};
+
+function pick(arr, seed){
+  return arr[seed % arr.length];
+}
+
+function render(data, name, region){
+  const cur = data.current;
+  const isDay = cur.is_day === 1;
+  const key = classify(cur.weather_code, isDay);
+  const palette = PALETTES[key] || PALETTES['clear-day'];
+
+  document.documentElement.style.setProperty('--sky-a', palette[0]);
+  document.documentElement.style.setProperty('--sky-b', palette[1]);
+
+  document.getElementById('placeName').textContent = name;
+  document.getElementById('placeSub').textContent = region || conditionLabel(key);
+
+  document.getElementById('tempNow').innerHTML = `${Math.round(cur.temperature_2m)}<sup>°C</sup>`;
+  document.getElementById('condLabel').textContent = conditionLabel(key);
+  document.getElementById('feelsLike').textContent = `${Math.round(cur.apparent_temperature)}°`;
+  document.getElementById('windVal').textContent = `${Math.round(cur.wind_speed_10m)} km/h`;
+  document.getElementById('humVal').textContent = `${cur.relative_humidity_2m}%`;
+  document.getElementById('rainVal').textContent = `${cur.precipitation_probability ?? 0}%`;
+
+  const seed = Math.floor(cur.temperature_2m * 3 + (cur.wind_speed_10m|0));
+  document.getElementById('moodLine').textContent = pick(MOODS[key] || MOODS['clear-day'], Math.abs(seed));
+
+  drawScene(key, isDay);
+  renderDays(data.daily);
+}
+
+function conditionLabel(key){
+  const map = {
+    'clear-day':'Clear', 'clear-night':'Clear', 'few-clouds-day':'Partly cloudy',
+    'few-clouds-night':'Partly cloudy', 'overcast':'Overcast', 'fog':'Foggy',
+    'drizzle':'Light drizzle', 'rain':'Rain', 'snow':'Snow', 'storm':'Thunderstorms'
+  };
+  return map[key] || 'Clear';
+}
+
+function renderDays(daily){
+  const row = document.getElementById('daysRow');
+  const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+  let html = '';
+  for(let i=0;i<Math.min(6, daily.time.length);i++){
+    const d = new Date(daily.time[i] + 'T00:00:00');
+    const key = classify(daily.weather_code[i], true);
+    html += `
+      <div class="day">
+        <div class="day-name">${i===0 ? 'Today' : fmt.format(d)}</div>
+        <svg class="day-glyph" viewBox="0 0 34 34">${miniGlyph(key)}</svg>
+        <div class="day-range"><span class="hi">${Math.round(daily.temperature_2m_max[i])}°</span> <span class="lo">${Math.round(daily.temperature_2m_min[i])}°</span></div>
+      </div>`;
+  }
+  row.innerHTML = html;
+}
+
+function miniGlyph(key){
+  const stroke = '#22201C';
+  if(key.startsWith('clear')) return `<circle cx="17" cy="17" r="8" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
+  if(key.startsWith('few-clouds')) return `<circle cx="13" cy="14" r="6" fill="none" stroke="${stroke}" stroke-width="1.4"/><path d="M8 24 h20 a5 5 0 0 0 0-10 h-1 a7 7 0 0 0-13-2" fill="none" stroke="${stroke}" stroke-width="1.4"/>`;
+  if(key==='overcast'||key==='fog') return `<path d="M7 22 h22 a5 5 0 0 0 0-10 h-1 a8 8 0 0 0-15-2 a6 6 0 0 0-6 12z" fill="none" stroke="${stroke}" stroke-width="1.4"/>`;
+  if(key==='drizzle'||key==='rain') return `<path d="M7 18 h22 a5 5 0 0 0 0-10 h-1 a8 8 0 0 0-15-2 a6 6 0 0 0-6 12z" fill="none" stroke="${stroke}" stroke-width="1.3"/><line x1="12" y1="24" x2="10" y2="30" stroke="${stroke}" stroke-width="1.3"/><line x1="18" y1="24" x2="16" y2="30" stroke="${stroke}" stroke-width="1.3"/><line x1="24" y1="24" x2="22" y2="30" stroke="${stroke}" stroke-width="1.3"/>`;
+  if(key==='snow') return `<path d="M7 18 h22 a5 5 0 0 0 0-10 h-1 a8 8 0 0 0-15-2 a6 6 0 0 0-6 12z" fill="none" stroke="${stroke}" stroke-width="1.3"/><circle cx="12" cy="28" r="1.2" fill="${stroke}"/><circle cx="18" cy="30" r="1.2" fill="${stroke}"/><circle cx="24" cy="28" r="1.2" fill="${stroke}"/>`;
+  if(key==='storm') return `<path d="M7 16 h22 a5 5 0 0 0 0-10 h-1 a8 8 0 0 0-15-2 a6 6 0 0 0-6 12z" fill="none" stroke="${stroke}" stroke-width="1.3"/><path d="M18 20 l-4 7 h4 l-3 7 8-9 h-4 z" fill="${stroke}"/>`;
+  return `<circle cx="17" cy="17" r="8" fill="none" stroke="${stroke}" stroke-width="1.6"/>`;
+}
+
+// ---------- scene illustration ----------
+function drawScene(key, isDay){
+  const svg = document.getElementById('sceneSvg');
+  let parts = '';
+
+  // celestial body
+  if(key.startsWith('clear') || key.startsWith('few-clouds')){
+    if(isDay){
+      parts += `<circle cx="760" cy="90" r="46" fill="#FFF7DE" opacity="0.9"/>
+                <circle cx="760" cy="90" r="70" fill="#FFF7DE" opacity="0.18"/>`;
+    } else {
+      parts += `<circle cx="760" cy="80" r="34" fill="#F3EFE0" opacity="0.9"/>
+                <circle cx="120" cy="60" r="1.6" fill="#fff" opacity="0.8"/>
+                <circle cx="220" cy="110" r="1.4" fill="#fff" opacity="0.7"/>
+                <circle cx="340" cy="50" r="1.8" fill="#fff" opacity="0.9"/>
+                <circle cx="500" cy="90" r="1.3" fill="#fff" opacity="0.6"/>
+                <circle cx="620" cy="40" r="1.5" fill="#fff" opacity="0.8"/>
+                <circle cx="850" cy="130" r="1.4" fill="#fff" opacity="0.7"/>
+                <circle cx="90" cy="160" r="1.3" fill="#fff" opacity="0.6"/>`;
+    }
+  }
+
+  // clouds
+  const cloudColor = isDay ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.18)';
+  if(['few-clouds-day','few-clouds-night','overcast','drizzle','rain','snow','storm','fog'].includes(key)){
+    parts += cloudShape(120, 110, 1.1, cloudColor);
+    parts += cloudShape(460, 70, 0.85, cloudColor);
+    parts += cloudShape(680, 150, 0.95, cloudColor);
+  }
+  if(['overcast','drizzle','rain','storm','fog'].includes(key)){
+    parts += cloudShape(300, 160, 1.3, cloudColor);
+    parts += cloudShape(20, 190, 1.0, cloudColor);
+  }
+
+  // fog bands
+  if(key === 'fog'){
+    for(let i=0;i<4;i++){
+      parts += `<rect x="0" y="${210 + i*24}" width="920" height="10" fill="rgba(255,255,255,0.35)"/>`;
+    }
+  }
+
+  // rain / drizzle lines
+  if(key === 'rain' || key === 'drizzle' || key === 'storm'){
+    const count = key === 'drizzle' ? 30 : 55;
+    for(let i=0;i<count;i++){
+      const x = Math.random()*920;
+      const y = 140 + Math.random()*180;
+      const len = key === 'drizzle' ? 10 : 18;
+      parts += `<line x1="${x}" y1="${y}" x2="${x-6}" y2="${y+len}" stroke="rgba(255,255,255,0.5)" stroke-width="1.3"/>`;
+    }
+  }
+
+  // snow dots
+  if(key === 'snow'){
+    for(let i=0;i<40;i++){
+      const x = Math.random()*920;
+      const y = 100 + Math.random()*220;
+      const r = 1 + Math.random()*1.6;
+      parts += `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(255,255,255,0.85)"/>`;
+    }
+  }
+
+  // lightning
+  if(key === 'storm'){
+    parts += `<path d="M420 60 l-30 60 h22 l-24 60 60-70 h-24 z" fill="#FFE79A" opacity="0.9"/>`;
+  }
+
+  // gentle ground line / hills — always present for grounding
+  parts += `<path d="M0 300 Q230 260 460 296 T920 292 V340 H0 Z" fill="rgba(0,0,0,0.08)"/>`;
+
+  svg.innerHTML = parts;
+}
+
+function cloudShape(x, y, scale, color){
+  return `<g transform="translate(${x},${y}) scale(${scale})">
+    <ellipse cx="0" cy="20" rx="46" ry="18" fill="${color}"/>
+    <ellipse cx="26" cy="10" rx="30" ry="20" fill="${color}"/>
+    <ellipse cx="-24" cy="14" rx="26" ry="16" fill="${color}"/>
+  </g>`;
+}
+
+init();
+</script>
+
+</body>
+</html>

@@ -7,7 +7,8 @@ draws a simple illustrated scene of current conditions (sun, moon, clouds, rain,
 snow, storm), and pairs it with a short, varying line of mood-copy instead of a
 generic "Rainy, 18°C."
 
-<img width="846" height="817" alt="Sky Journal demo" src="https://github.com/user-attachments/assets/904b3409-cecb-4abe-985b-a41adf3ae44a" />
+<img width="550" height="883" alt="image" src="https://github.com/user-attachments/assets/55b627e1-bbc0-4738-aded-23273c3f9385" />
+
 
 ## Run it
 
